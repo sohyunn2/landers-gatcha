@@ -1,16 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 선수별 먼저 뽑은 TOP 3: 누구나 읽기, 각 순위 자리는 '처음 한 번'만 만들기 가능, 수정·삭제 불가
+    // 선수별 먼저 뽑은 TOP 3
+    // - 누구나 읽기
+    // - 각 순위 자리는 '처음 한 번'만 만들기 가능 (익명 로그인 필요, 내 uid로만)
+    // - 수정 불가, 삭제는 남긴 사람만
     match /firstFinders/{playerKey}/slots/{slot} {
       allow read: if true;
-      allow create: if slot in ['1', '2', '3']
-                    && request.resource.data.keys().hasOnly(['nick', 'at'])
+      allow create: if request.auth != null
+                    && slot in ['1', '2', '3']
+                    && request.resource.data.keys().hasOnly(['nick', 'at', 'uid'])
+                    && request.resource.data.uid == request.auth.uid
                     && request.resource.data.nick is string
                     && request.resource.data.nick.size() >= 1
                     && request.resource.data.nick.size() <= 10
                     && request.resource.data.at == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
     match /{document=**} {
       allow read, write: if false;

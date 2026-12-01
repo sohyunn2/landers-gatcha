@@ -196,21 +196,37 @@ const isBad = (s) => { const t = s.replace(/\s/g, '').toLowerCase(); return BAD_
 const MEDALS = ['🥇', '🥈', '🥉'];
 let firstKey = null;
 
-// 이 브라우저에서 이미 이름 남긴 선수는 다시 안 물어봄
-const claimedSet = () => { try { return JSON.parse(localStorage.getItem('landers-claimed') || '[]'); } catch { return []; } };
-const markClaimed = (k) => { try { localStorage.setItem('landers-claimed', JSON.stringify([...new Set([...claimedSet(), k])])); } catch {} };
+let topList = [null, null, null];
 
 function showTop(list) {
+  topList = list;
   const box = $('backFirst');
   box.innerHTML = '';
   const head = document.createElement('div'); head.className = 'first-label'; head.textContent = '먼저 뽑은 TOP 3';
   box.append(head);
-  list.forEach((nick, i) => {
+  list.forEach((item, i) => {
     const row = document.createElement('div');
-    row.className = 'first-row' + (nick ? '' : ' empty');
-    row.textContent = `${MEDALS[i]} ${nick || '???'}`;
+    row.className = 'first-row' + (item ? '' : ' empty') + (item && item.mine ? ' mine' : '');
+    const name = document.createElement('span');
+    name.textContent = `${MEDALS[i]} ${item ? item.nick : '???'}`;
+    row.append(name);
+    if (item && item.mine) {
+      const del = document.createElement('button');
+      del.className = 'first-del'; del.textContent = '지우기';
+      del.addEventListener('click', (e) => { e.stopPropagation(); removeNick(i + 1); });
+      row.append(del);
+    }
     box.append(row);
   });
+}
+
+async function removeNick(rank) {
+  if (!confirm(`${MEDALS[rank - 1]} ${rank}등 닉네임을 지울까요?\n지우면 그 자리는 다른 사람이 가져갈 수 있어요.`)) return;
+  const ok = await window.FirstFinder.remove(firstKey, rank);
+  if (ok) {
+    showTop(await window.FirstFinder.list(firstKey));
+    setHint('닉네임을 지웠어요');
+  } else setHint('지우지 못했어요. 잠시 후 다시 해주세요');
 }
 
 async function checkFirst(p) {
@@ -220,10 +236,10 @@ async function checkFirst(p) {
   try {
     const list = await ff.list(key);
     if (current !== p || state !== 'reveal') return;
+    firstKey = key;
     showTop(list);
     const rank = list.findIndex(n => !n);
-    if (rank === -1 || claimedSet().includes(key)) return; // 3자리 다 찼거나 이미 남김
-    firstKey = key;
+    if (rank === -1 || list.some(n => n && n.mine)) return; // 3자리 다 찼거나 이미 남김
     $('nickTitle').textContent = `${MEDALS[rank]} ${rank + 1}등 발견!`;
     $('nickPlayer').textContent = p.name;
     $('nickRank').textContent = `${rank + 1}번째로`;
@@ -243,7 +259,7 @@ async function saveNick() {
   $('nickSave').disabled = false;
   $('nickModal').classList.remove('show');
   showTop(res.list);
-  if (res.ok) { markClaimed(firstKey); setHint(`${MEDALS[res.rank - 1]} ${res.rank}등으로 이름이 남았어요!`); }
+  if (res.ok) { setHint(`${MEDALS[res.rank - 1]} ${res.rank}등으로 이름이 남았어요!`); }
   else setHint('아쉽게 TOP 3가 방금 다 찼어요 🥲');
   card.classList.add('flipped');
 }
