@@ -17,6 +17,7 @@ const store = {
   set(v) { try { localStorage.setItem('landers-gacha', JSON.stringify(v)); } catch {} },
 };
 let save = store.get();
+save.dex = save.dex || {};
 save.pulls = save.pulls || 0;
 
 /* ---------- 요소 ---------- */
@@ -152,6 +153,7 @@ function reveal() {
   // 도감 저장
   const k = keyOf(p);
   save.pulls += 1;
+  save.dex[k] = (save.dex[k] || 0) + 1;
   store.set(save);
   updateStats();
 
@@ -296,8 +298,32 @@ function confetti(n) {
 }
 
 function updateStats() {
-  $('pullCount') && ($('pullCount').textContent = save.pulls);
+  const got = PLAYERS.filter(p => save.dex[keyOf(p)]).length;
+  $('dexCount').textContent = `${got}/${PLAYERS.length}`;
 }
+
+/* ---------- 도감 (내가 뽑은 선수만) ---------- */
+function renderDex() {
+  const order = { L: 0, SR: 1, N: 2 };
+  const noVal = (p) => (p.no == null ? Infinity : parseInt(p.no, 10));
+  const mine = PLAYERS.filter(p => save.dex[keyOf(p)])
+    .sort((a, b) => order[a.rarity] - order[b.rarity] || noVal(a) - noVal(b));
+  $('dexTitleCount').textContent = `${mine.length}/${PLAYERS.length}`;
+  const grid = $('dexGrid');
+  grid.innerHTML = '';
+  if (!mine.length) { grid.innerHTML = '<p class="dex-empty">아직 뽑은 선수가 없어요</p>'; return; }
+  mine.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'dex-item r-' + p.rarity;
+    el.innerHTML = `<div class="dn"></div><div class="nm"></div><div class="cnt"></div>`;
+    el.querySelector('.dn').textContent = p.no ?? p.pos[0];
+    el.querySelector('.nm').textContent = p.name;
+    el.querySelector('.cnt').textContent = (RARITY[p.rarity].label ? RARITY[p.rarity].label + ' · ' : '') + save.dex[keyOf(p)] + '장';
+    grid.append(el);
+  });
+}
+const openDex = () => { renderDex(); $('dex').classList.add('show'); };
+const closeDex = () => $('dex').classList.remove('show');
 
 /* ---------- 이벤트 ---------- */
 globe.addEventListener('click', pull);
@@ -305,6 +331,9 @@ knob.addEventListener('click', pull);
 out.addEventListener('click', (e) => { e.stopPropagation(); reveal(); });
 $('again').addEventListener('click', () => { if (leftToday() <= 0) return; closeOverlay(); setTimeout(pull, 150); });
 $('closeBtn').addEventListener('click', closeOverlay);
+$('openDex').addEventListener('click', openDex);
+$('closeDex').addEventListener('click', closeDex);
+$('dex').addEventListener('click', (e) => { if (e.target.id === 'dex') closeDex(); });
 
 // 최애 픽업 목록
 const sel = $('pickSel');

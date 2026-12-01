@@ -53,6 +53,7 @@
 
 <div class="bar">
   <div class="chip">오늘 남은 뽑기 <b id="leftCount">⚾⚾⚾</b></div>
+  <button class="chip btn" id="openDex">📖 <b id="dexCount">0/76</b></button>
   <label class="chip">💘 최애 픽업
     <select id="pickSel"><option value="">없음</option></select>
   </label>
@@ -111,6 +112,17 @@
   </div>
 </div>
 <div class="flash" id="flash"></div>
+
+<!-- 도감: 내가 뽑은 선수만 -->
+<div class="dex" id="dex">
+  <div class="dex-sheet">
+    <div class="dex-head">
+      <h2>📖 내 도감 <span id="dexTitleCount" class="dex-count"></span></h2>
+      <button class="dex-close" id="closeDex">✕</button>
+    </div>
+    <div class="dex-grid" id="dexGrid"></div>
+  </div>
+</div>
 
 <!-- 첫 발견 닉네임 입력 -->
 <div class="nick-modal" id="nickModal">
