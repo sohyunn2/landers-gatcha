@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>LANDERS 캡슐 뽑기</title>
+<meta name="description" content="SSG 랜더스 선수 캡슐 뽑기 (팬메이드)" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+
+<!-- 방문자 집계: GoatCounter (계정 sh2) -->
+<script data-goatcounter="https://sh2.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+
+<style>
+  :root {
+    --red: #CE0E2D;        /* 메인 컬러 — 홈페이지 색이랑 다르면 여기만 바꾸면 됨 */
+    --red-dark: #9E0A22;
+    --gold: #FFB81C;
+    --cream: #FFF4EE;
+    --ink: #2a1014;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: Pretendard, -apple-system, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 20% 10%, #ffe1d9 0, transparent 40%),
+      radial-gradient(circle at 85% 80%, #ffd9df 0, transparent 45%),
+      var(--cream);
+    display: flex; flex-direction: column; align-items: center;
+    overflow-x: hidden;
+  }
+  button { font-family: inherit; cursor: pointer; }
+
+  /* ---------- 헤더 ---------- */
+  header { text-align: center; padding: 28px 16px 8px; }
+  .title {
+    font-family: 'Black Han Sans', sans-serif;
+    font-size: clamp(30px, 8vw, 44px); margin: 0; color: var(--red);
+    letter-spacing: 1px; text-shadow: 3px 3px 0 #fff, 5px 5px 0 rgba(206,14,45,.18);
+  }
+  .sub { margin: 6px 0 0; font-size: 14px; color: #8a5b60; }
+
+  .bar {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    margin: 14px 0 4px; padding: 0 12px;
+  }
+  .chip {
+    background: #fff; border: 2px solid #f3d3d6; border-radius: 999px;
+    padding: 7px 14px; font-size: 13px; font-weight: 700;
+  }
+  .chip b { color: var(--red); }
+  .chip select {
+    border: none; background: transparent; font: inherit; color: var(--red);
+    font-weight: 800; outline: none;
+  }
+  .chip.btn { cursor: pointer; }
+  .chip.btn:active { transform: scale(.96); }
+
+  /* ---------- 기계 ---------- */
+  .stage { position: relative; margin: 18px 0 10px; }
+  .machine { width: min(320px, 84vw); position: relative; user-select: none; }
+  .machine.shake { animation: shake 1.3s linear; }
+  @keyframes shake {
+    0%,100% { transform: translate(0,0) rotate(0); }
+    8%  { transform: translate(-5px, 1px) rotate(-1.6deg); }
+    16% { transform: translate(5px, -1px) rotate(1.6deg); }
+    24% { transform: translate(-6px, 2px) rotate(-2deg); }
+    32% { transform: translate(6px, 0) rotate(2deg); }
+    40% { transform: translate(-5px, -2px) rotate(-1.5deg); }
+    48% { transform: translate(5px, 1px) rotate(1.5deg); }
+    56% { transform: translate(-4px, 0) rotate(-1.2deg); }
+    64% { transform: translate(4px, -1px) rotate(1.2deg); }
+    72% { transform: translate(-3px, 1px) rotate(-.8deg); }
+    80% { transform: translate(3px, 0) rotate(.8deg); }
+    90% { transform: translate(-1px, 0) rotate(-.3deg); }
+  }
+
+  .cap-top {
+    width: 22%; aspect-ratio: 2/1; margin: 0 auto -3%;
+    background: linear-gradient(180deg, #e2203f, var(--red));
+    border-radius: 60px 60px 8px 8px; position: relative; z-index: 2;
+    box-shadow: inset 0 4px 0 rgba(255,255,255,.35);
+  }
+  .globe {
+    width: 100%; aspect-ratio: 1; border-radius: 50%; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.9) 0, rgba(255,255,255,.35) 30%, rgba(255,230,232,.25) 70%);
+    border: 6px solid rgba(255,255,255,.95);
+    box-shadow: inset 0 -18px 40px rgba(206,14,45,.12), 0 10px 30px rgba(158,10,34,.15);
+    cursor: pointer; z-index: 1;
+  }
+  .globe::after { /* 유리 반사광 */
+    content: ""; position: absolute; left: 14%; top: 10%; width: 22%; height: 34%;
+    border-radius: 50%; background: rgba(255,255,255,.7); filter: blur(2px);
+    transform: rotate(25deg); pointer-events: none; z-index: 5;
+  }
+  .ball {
+    position: absolute; width: 17%; aspect-ratio: 1; border-radius: 50%;
+    box-shadow: inset -4px -5px 8px rgba(0,0,0,.18), inset 3px 3px 6px rgba(255,255,255,.7), 0 2px 3px rgba(0,0,0,.08);
+    transition: transform .3s;
+  }
+  .ball::after { /* 캡슐 이음새 */
+    content: ""; position: absolute; left: 4%; right: 4%; top: 48%; height: 4%;
+    background: rgba(0,0,0,.12); border-radius: 2px;
+  }
+  .machine.shake .ball { animation: jiggle .26s ease-in-out infinite alternate; }
+  @keyframes jiggle {
+    from { transform: translate(0, 0) rotate(0); }
+    to   { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+  }
+
+  .neck {
+    width: 70%; height: 22px; margin: -14px auto 0; position: relative; z-index: 2;
+    background: linear-gradient(180deg, #e2203f, var(--red-dark));
+    border-radius: 10px 10px 4px 4px;
+  }
+  .base {
+    width: 80%; margin: 0 auto; padding: 18px 0 16px; position: relative;
+    background: repeating-linear-gradient(90deg, var(--red) 0 22px, #fff 22px 38px);
+    border-radius: 6px 6px 18px 18px;
+    box-shadow: inset 0 -10px 0 rgba(0,0,0,.08), 0 14px 24px rgba(158,10,34,.2);
+  }
+  .panel {
+    width: 62%; margin: 0 auto; background: var(--red); border-radius: 14px;
+    padding: 12px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.25), 0 3px 0 var(--red-dark);
+  }
+  .brand { font-family: 'Black Han Sans', sans-serif; color: #fff; font-size: 15px; letter-spacing: 2px; }
+  .knob {
+    width: 62px; height: 62px; border-radius: 50%; border: none; position: relative;
+    background: radial-gradient(circle at 35% 30%, #fff 0, #e8e8e8 55%, #bdbdbd 100%);
+    box-shadow: 0 4px 0 #8f8f8f, 0 6px 10px rgba(0,0,0,.25);
+    transition: transform 1.2s cubic-bezier(.3,.1,.3,1);
+  }
+  .knob::before {
+    content: ""; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 14px; margin-left: -7px;
+    background: linear-gradient(90deg, #cfcfcf, #fff, #cfcfcf); border-radius: 7px;
+    box-shadow: 0 0 0 2px #a9a9a9;
+  }
+  .knob:active { box-shadow: 0 2px 0 #8f8f8f; }
+  .chute {
+    width: 58px; height: 46px; background: #3a0a12; border-radius: 26px 26px 6px 6px;
+    position: relative; overflow: visible; box-shadow: inset 0 6px 10px rgba(0,0,0,.6);
+  }
+  .chute .flap {
+    position: absolute; left: -4px; right: -4px; bottom: -6px; height: 14px;
+    background: var(--red-dark); border-radius: 0 0 10px 10px;
+  }
+  .out {
+    position: absolute; left: 50%; bottom: 4px; width: 44px; height: 44px; margin-left: -22px;
+    border-radius: 50%; cursor: pointer; z-index: 3; display: none;
+    box-shadow: inset -4px -5px 8px rgba(0,0,0,.2), inset 3px 3px 6px rgba(255,255,255,.7), 0 4px 8px rgba(0,0,0,.3);
+  }
+  .out.show { display: block; animation: drop .7s cubic-bezier(.3,1.6,.5,1) both, glow 1.2s .7s ease-in-out infinite alternate; }
+  @keyframes drop {
+    from { transform: translateY(-70px) scale(.5); opacity: 0; }
+    to   { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  @keyframes glow {
+    from { filter: drop-shadow(0 0 0 rgba(255,184,28,0)); transform: scale(1); }
+    to   { filter: drop-shadow(0 0 10px rgba(255,184,28,.95)); transform: scale(1.08); }
+  }
+  .feet { display: flex; justify-content: space-between; width: 70%; margin: 0 auto; }
+  .feet i { width: 26px; height: 10px; background: var(--red-dark); border-radius: 0 0 8px 8px; }
+
+  .hint {
+    text-align: center; font-weight: 800; color: var(--red); min-height: 22px;
+    margin: 6px 0 0; font-size: 15px;
+  }
+  .hint.pop { animation: pop .4s ease; }
+  @keyframes pop { 50% { transform: scale(1.12); } }
+
+  /* ---------- 결과 오버레이 ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+    background: radial-gradient(circle at 50% 45%, rgba(206,14,45,.55), rgba(30,4,8,.92) 70%);
+  }
+  .overlay.show { display: flex; }
+  .burst {
+    position: absolute; width: 520px; height: 520px; left: 50%; top: 45%;
+    margin: -260px 0 0 -260px; border-radius: 50%; opacity: 0; pointer-events: none;
+    background: repeating-conic-gradient(rgba(255,255,255,.18) 0 10deg, transparent 10deg 20deg);
+  }
+  .overlay.opened .burst { animation: spin 8s linear infinite, fadein .5s forwards; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadein { to { opacity: 1; } }
+
+  .big-cap { position: relative; width: 150px; height: 150px; }
+  .big-cap .half {
+    position: absolute; left: 0; width: 150px; height: 75px; overflow: hidden;
+  }
+  .big-cap .half span {
+    position: absolute; left: 0; width: 150px; height: 150px; border-radius: 50%;
+    box-shadow: inset -10px -12px 18px rgba(0,0,0,.2), inset 8px 8px 14px rgba(255,255,255,.6);
+  }
+  .big-cap .t { top: 0; }
+  .big-cap .t span { top: 0; }
+  .big-cap .b { top: 75px; }
+  .big-cap .b span { top: -75px; background: #fffaf7; }
+  .big-cap.wobble { animation: wobble .9s ease-in-out; }
+  @keyframes wobble {
+    0%,100% { transform: rotate(0); }
+    20% { transform: rotate(-12deg) scale(1.05); }
+    40% { transform: rotate(10deg); }
+    60% { transform: rotate(-8deg) scale(1.08); }
+    80% { transform: rotate(5deg); }
+  }
+  .big-cap.open .t { animation: lidoff .6s ease-in forwards; }
+  .big-cap.open .b { animation: bottomoff .6s ease-in forwards; }
+  @keyframes lidoff { to { transform: translate(-60px, -160px) rotate(-50deg); opacity: 0; } }
+  @keyframes bottomoff { to { transform: translate(40px, 180px) rotate(30deg); opacity: 0; } }
+
+  .card-wrap { perspective: 1000px; position: absolute; display: none; }
+  .overlay.opened .card-wrap { display: block; }
+  .card {
+    width: min(260px, 74vw); aspect-ratio: 5/7.2; position: relative;
+    transform-style: preserve-3d; animation: flipin 1s .1s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes flipin {
+    from { transform: rotateY(180deg) scale(.4); }
+    to   { transform: rotateY(0) scale(1); }
+  }
+  .face {
+    position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden;
+    overflow: hidden; display: flex; flex-direction: column; align-items: center;
+  }
+  .face.back {
+    transform: rotateY(180deg); background: var(--red);
+    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 10px, transparent 10px 20px);
+    justify-content: center; color: #fff; font-family: 'Black Han Sans'; font-size: 26px;
+    border: 6px solid #fff;
+  }
+  .face.front { background: #fff; border: 6px solid var(--rc, var(--red)); padding: 16px 14px 14px; }
+  .card.r-L .face.front {
+    border-color: transparent;
+    background: linear-gradient(#fff, #fff) padding-box,
+                conic-gradient(from 0deg, #ff5f6d, #ffc371, #fff3b0, #ffb81c, #ce0e2d, #ff5f6d) border-box;
+  }
+  .card.r-L .face.front::before { /* 반짝이 */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%);
+    background-size: 250% 100%; animation: shine 2.2s 1s ease-in-out infinite;
+  }
+  @keyframes shine { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+  .rbadge {
+    align-self: flex-start; font-size: 12px; font-weight: 900; color: #fff;
+    background: var(--rc, var(--red)); padding: 4px 10px; border-radius: 999px;
+  }
+  .card.r-N .rbadge { color: #555; }
+  .card.r-L .rbadge { background: linear-gradient(90deg, #ff5f6d, #ffb81c); }
+  .newbadge {
+    position: absolute; top: 14px; right: 12px; font-size: 12px; font-weight: 900;
+    color: var(--red); border: 2px solid var(--red); border-radius: 6px; padding: 1px 6px;
+    transform: rotate(8deg); background: #fff;
+  }
+  .uni {
+    margin-top: 14px; width: 78%; aspect-ratio: 1; border-radius: 50%;
+    background: var(--red); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; box-shadow: inset 0 -10px 0 rgba(0,0,0,.12), 0 0 0 5px #fff, 0 0 0 7px var(--rc, var(--red));
+  }
+  .uni .no { font-family: 'Black Han Sans'; font-size: 64px; line-height: 1; }
+  .uni .posmark { font-size: 12px; opacity: .9; letter-spacing: 2px; margin-top: 4px; }
+  .pname { font-family: 'Black Han Sans'; font-size: 30px; margin: 14px 0 2px; }
+  .ppos { font-size: 13px; color: #8a5b60; font-weight: 700; }
+  .fortune {
+    margin-top: auto; width: 100%; font-size: 12.5px; text-align: center; line-height: 1.45;
+    background: #fff3f4; border-radius: 10px; padding: 8px; color: #6a2a31;
+  }
+  .owned { font-size: 11px; color: #b38a8e; margin-top: 6px; }
+
+  .actions {
+    position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); display: none; gap: 10px;
+  }
+  .overlay.done .actions { display: flex; animation: fadein .3s forwards; opacity: 0; }
+  .act {
+    border: none; border-radius: 999px; padding: 13px 22px; font-weight: 900; font-size: 15px;
+    background: #fff; color: var(--red); box-shadow: 0 4px 0 rgba(0,0,0,.25);
+  }
+  .act.primary { background: var(--gold); color: #3a1a00; }
+  .act:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+
+  .flash {
+    position: fixed; inset: 0; background: #fff; z-index: 60; pointer-events: none; opacity: 0;
+  }
+  .flash.go { animation: flash .6s ease-out; }
+  @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+  .legend-text {
+    position: absolute; top: 9%; font-family: 'Black Han Sans'; font-size: 42px; color: var(--gold);
+    text-shadow: 0 0 18px rgba(255,184,28,.8), 3px 3px 0 var(--red-dark); display: none;
+  }
+  .overlay.legend.opened .legend-text { display: block; animation: pop 1s ease infinite; }
+  .confetti {
+    position: fixed; top: -20px; width: 9px; height: 14px; z-index: 55; pointer-events: none;
+    animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translate(var(--x), 110vh) rotate(720deg); } }
+
+  /* ---------- 도감 ---------- */
+  .dex {
+    position: fixed; inset: 0; z-index: 70; background: rgba(30,4,8,.6); display: none;
+    align-items: flex-end; justify-content: center;
+  }
+  .dex.show { display: flex; }
+  .dex-sheet {
+    background: var(--cream); width: min(520px, 100%); max-height: 82vh; overflow-y: auto;
+    border-radius: 22px 22px 0 0; padding: 20px 16px 30px; animation: up .3s ease;
+  }
+  @keyframes up { from { transform: translateY(100%); } }
+  .dex-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .dex-head h2 { font-family: 'Black Han Sans'; color: var(--red); margin: 0; font-size: 24px; font-weight: 400; }
+  .dex-close { border: none; background: #fff; border-radius: 50%; width: 34px; height: 34px; font-size: 18px; }
+  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+  .dex-item {
+    background: #fff; border-radius: 12px; padding: 10px 6px; text-align: center;
+    border: 3px solid var(--rc, #eee); position: relative;
+  }
+  .dex-item .dn { font-family: 'Black Han Sans'; font-size: 22px; color: var(--red); }
+  .dex-item .nm { font-weight: 800; font-size: 14px; margin-top: 2px; }
+  .dex-item .cnt { font-size: 11px; color: #b38a8e; }
+  .dex-item.locked { border-color: #eee; background: #f6eeee; }
+  .dex-item.locked .dn, .dex-item.locked .nm { color: #ccb7b9; }
+  .dex-reset { margin-top: 18px; width: 100%; border: none; background: transparent; color: #b38a8e; font-size: 12px; text-decoration: underline; }
+
+  footer { font-size: 11px; color: #b38a8e; text-align: center; padding: 22px 16px 30px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 class="title">LANDERS 캡슐 뽑기</h1>
+  <p class="sub">기계를 누르면 오늘의 랜더스가 나와요</p>
+</header>
+
+<div class="bar">
+  <div class="chip">뽑은 횟수 <b id="pullCount">0</b></div>
+  <div class="chip btn" id="openDex">📖 도감 <b id="dexCount">0/0</b></div>
+  <label class="chip">💘 최애 픽업
+    <select id="pickSel"><option value="">없음</option></select>
+  </label>
+</div>
+
+<div class="stage">
+  <div class="machine" id="machine">
+    <div class="cap-top"></div>
+    <div class="globe" id="globe" aria-label="뽑기 기계"></div>
+    <div class="neck"></div>
+    <div class="base">
+      <div class="panel">
+        <div class="brand">LANDERS</div>
+        <button class="knob" id="knob" aria-label="손잡이 돌리기"></button>
+        <div class="chute">
+          <div class="out" id="out" aria-label="캡슐 열기"></div>
+          <div class="flap"></div>
+        </div>
+      </div>
+    </div>
+    <div class="feet"><i></i><i></i></div>
+  </div>
+</div>
+<p class="hint" id="hint">손잡이나 통을 눌러보세요!</p>
+
+<!-- 결과 -->
+<div class="overlay" id="overlay">
+  <div class="burst"></div>
+  <div class="legend-text">LEGEND!!</div>
+  <div class="big-cap" id="bigCap">
+    <div class="half t"><span id="bigTop"></span></div>
+    <div class="half b"><span></span></div>
+  </div>
+  <div class="card-wrap">
+    <div class="card" id="card">
+      <div class="face front" id="cardFront"></div>
+      <div class="face back">LANDERS</div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="act" id="toDex">도감 보기</button>
+    <button class="act primary" id="again">한 번 더!</button>
+  </div>
+</div>
+<div class="flash" id="flash"></div>
+
+<!-- 도감 -->
+<div class="dex" id="dex">
+  <div class="dex-sheet">
+    <div class="dex-head">
+      <h2>랜더스 도감 <span id="dexCount2" style="font-size:16px"></span></h2>
+      <button class="dex-close" id="closeDex">✕</button>
+    </div>
+    <div class="dex-grid" id="dexGrid"></div>
+    <button class="dex-reset" id="resetDex">도감 초기화</button>
+  </div>
+</div>
+
+<footer>
+  팬이 만든 비공식 사이트예요 · SSG 랜더스 구단과 관련 없어요<br />
+  재미로만 즐겨주세요 ⚾
+</footer>
+
+<script>
+/* =========================================================
+   선수 목록 — 오프시즌 이동(FA·방출·외국인)은 여기만 고치면 됨
+   no: 등번호 문자열 (00, 102처럼 그대로) / 미정이면 null → 포지션 글자가 크게 나옴
+   dev: true = 육성선수
+   rarity: N 일반 / R 레어 / SR 슈퍼레어 / L 레전드
+   ========================================================= */
+const PLAYERS = [
+  // ── 등록선수 (나무위키 틀 2026-11-29 기준) ──
+  { name: '김민', pos: '투수', no: '1', rarity: 'R' },
+  { name: '이기순', pos: '투수', no: '4', rarity: 'N' },
+  { name: '윤태현', pos: '투수', no: '12', rarity: 'N' },
+  { name: '이건욱', pos: '투수', no: '16', rarity: 'N' },
+  { name: '조병현', pos: '투수', no: '19', rarity: 'SR' },
+  { name: '장지훈', pos: '투수', no: '21', rarity: 'N' },
+  { name: '서진용', pos: '투수', no: '22', rarity: 'R' },
+  { name: '전영준', pos: '투수', no: '28', rarity: 'R' },
+  { name: '김광현', pos: '투수', no: '29', rarity: 'L' },
+  { name: '최민준', pos: '투수', no: '30', rarity: 'N' },
+  { name: '아빌라', pos: '투수', no: '33', rarity: 'R' },
+  { name: '한두솔', pos: '투수', no: '34', rarity: 'R' },
+  { name: '노경은', pos: '투수', no: '38', rarity: 'SR' },
+  { name: '김건우', pos: '투수', no: '39', rarity: 'R' },
+  { name: '김민준', id: '김민준(투)', pos: '투수', no: '40', rarity: 'N' },
+  { name: '문승원', pos: '투수', no: '42', rarity: 'R' },
+  { name: '김택형', pos: '투수', no: '43', rarity: 'R' },
+  { name: '정동윤', pos: '투수', no: '51', rarity: 'N' },
+  { name: '박시후', pos: '투수', no: '57', rarity: 'R' },
+  { name: '백승건', pos: '투수', no: '59', rarity: 'N' },
+  { name: '신지환', pos: '투수', no: '60', rarity: 'N' },
+  { name: '김도현', pos: '투수', no: '61', rarity: 'N' },
+  { name: '최용준', pos: '투수', no: '67', rarity: 'N' },
+  { name: '변건우', pos: '투수', no: '68', rarity: 'N' },
+  { name: '이준기', pos: '투수', no: '90', rarity: 'N' },
+  { name: '이로운', pos: '투수', no: '92', rarity: 'SR' },
+  { name: '조요한', pos: '투수', no: '98', rarity: 'N' },
+  { name: '신상연', pos: '투수', no: '00', rarity: 'N' },
+  { name: '리차드슨', pos: '투수', no: null, rarity: 'R' },
+  { name: '이와시타', pos: '투수', no: null, rarity: 'R' },
+  { name: '조형우', pos: '포수', no: '20', rarity: 'SR' },
+  { name: '신범수', pos: '포수', no: '25', rarity: 'N' },
+  { name: '이지영', pos: '포수', no: '56', rarity: 'R' },
+  { name: '박성한', pos: '내야수', no: '2', rarity: 'SR' },
+  { name: '정준재', pos: '내야수', no: '3', rarity: 'R' },
+  { name: '김민준', id: '김민준(내)', pos: '내야수', no: '5', rarity: 'N' },
+  { name: '현원회', pos: '내야수', no: '8', rarity: 'N' },
+  { name: '안상현', pos: '내야수', no: '10', rarity: 'R' },
+  { name: '최정', pos: '내야수', no: '14', rarity: 'L' },
+  { name: '고명준', pos: '내야수', no: '18', rarity: 'R' },
+  { name: '김요셉', pos: '내야수', no: '46', rarity: 'N' },
+  { name: '전의산', pos: '내야수', no: '47', rarity: 'R' },
+  { name: '문상준', pos: '내야수', no: '53', rarity: 'N' },
+  { name: '안재연', pos: '내야수', no: '62', rarity: 'N' },
+  { name: '최윤석', pos: '내야수', no: '65', rarity: 'N' },
+  { name: '홍대인', pos: '내야수', no: '97', rarity: 'N' },
+  { name: '최준우', pos: '외야수', no: '7', rarity: 'R' },
+  { name: '채현우', pos: '외야수', no: '15', rarity: 'R' },
+  { name: '에레디아', pos: '외야수', no: '27', rarity: 'R' },
+  { name: '김성욱', pos: '외야수', no: '31', rarity: 'N' },
+  { name: '김재환', pos: '외야수', no: '32', rarity: 'SR' },
+  { name: '한유섬', pos: '외야수', no: '35', rarity: 'SR' },
+  { name: '오태곤', pos: '외야수', no: '37', rarity: 'R' },
+  { name: '김정민', pos: '외야수', no: '48', rarity: 'N' },
+  { name: '장재율', pos: '외야수', no: '49', rarity: 'N' },
+  { name: '최지훈', pos: '외야수', no: '54', rarity: 'SR' },
+  { name: '임근우', pos: '외야수', no: '63', rarity: 'N' },
+  { name: '오시후', pos: '외야수', no: '66', rarity: 'N' },
+  { name: '이도우', pos: '투수', no: '02', rarity: 'N', dev: true },
+  { name: '김현재', pos: '투수', no: '09', rarity: 'N', dev: true },
+  { name: '윤성보', pos: '투수', no: '102', rarity: 'N', dev: true },
+  { name: '류현곤', pos: '투수', no: '104', rarity: 'N', dev: true },
+  { name: '조재우', pos: '투수', no: '105', rarity: 'N', dev: true },
+  { name: '김태현', pos: '투수', no: '109', rarity: 'N', dev: true },
+  { name: '김재훈', pos: '투수', no: '110', rarity: 'N', dev: true },
+  { name: '이주형', pos: '투수', no: '113', rarity: 'N', dev: true },
+  { name: '김준모', pos: '투수', no: '114', rarity: 'N', dev: true },
+  { name: '전준호', pos: '포수', no: '44', rarity: 'N', dev: true },
+  { name: '김민범', pos: '포수', no: '115', rarity: 'N', dev: true },
+  { name: '이명원', pos: '포수', no: '116', rarity: 'N', dev: true },
+  { name: '박명현', pos: '내야수', no: '07', rarity: 'N', dev: true },
+  { name: '김예준', pos: '내야수', no: '117', rarity: 'N', dev: true },
+  { name: '임태윤', pos: '내야수', no: '118', rarity: 'N', dev: true },
+  { name: '이원준', pos: '외야수', no: '100', rarity: 'N', dev: true },
+  { name: '박세직', pos: '외야수', no: '101', rarity: 'N', dev: true },
+  { name: '이승빈', pos: '외야수', no: '106', rarity: 'N', dev: true },
+];
+
+const keyOf = (p) => p.id || p.name;
+
+const RARITY = {
+  N:  { label: '일반',     weight: 58, color: '#EDEDED' },
+  R:  { label: '레어',     weight: 29, color: '#CE0E2D' },
+  SR: { label: '슈퍼레어', weight: 10, color: '#FFB81C' },
+  L:  { label: '레전드',   weight: 3,  color: 'legend'  },
+};
+const PICKUP_RATE = 0.15; // 최애 픽업 확률
+
+const FORTUNES = [
+  '오늘 직관 가면 홈런볼 근처 자리 당첨',
+  '이번 주 굿즈 오픈런 성공 예감',
+  '응원가 떼창 데시벨 최고 찍는 날',
+  '전광판에 내 얼굴 나올 확률 상승',
+  '오늘 산 유니폼 마킹, 평생 효자 예약',
+  '끝내기 순간을 직접 보게 될 운세',
+  '사인볼 운이 슬쩍 들어오는 중',
+  '치킨 줄이 유독 짧은 날',
+  '내가 보는 경기마다 승리 요정 모드',
+  '최애가 내 쪽 관중석을 한 번 본다',
+];
+
+/* ---------- 저장 (도감) ---------- */
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('landers-gacha') || '{}'); } catch { return {}; } },
+  set(v) { try { localStorage.setItem('landers-gacha', JSON.stringify(v)); } catch {} },
+};
+let save = store.get();
+save.dex = save.dex || {};
+save.pulls = save.pulls || 0;
+
+/* ---------- 요소 ---------- */
+const $ = (id) => document.getElementById(id);
+const machine = $('machine'), globe = $('globe'), knob = $('knob'), out = $('out');
+const hint = $('hint'), overlay = $('overlay'), bigCap = $('bigCap'), bigTop = $('bigTop');
+const card = $('card'), cardFront = $('cardFront'), flash = $('flash');
+
+let state = 'idle'; // idle → shaking → ready → reveal
+let current = null;
+let knobTurn = 0;
+
+/* ---------- 캡슐 색 ---------- */
+function topFill(r) {
+  if (r === 'L') return 'conic-gradient(from 30deg, #ff5f6d, #ffc371, #fff3b0, #ffb81c, #ce0e2d, #ff5f6d)';
+  const c = RARITY[r].color;
+  return `linear-gradient(${c}, ${c})`;
+}
+function capsuleBg(r) {
+  return `radial-gradient(circle at 32% 28%, rgba(255,255,255,.75) 0 12%, transparent 13%),
+          linear-gradient(180deg, transparent 50%, #fffaf7 50%), ${topFill(r)}`;
+}
+
+/* ---------- 통 안 캡슐 배치 ---------- */
+function fillGlobe() {
+  globe.innerHTML = '';
+  const size = 17; // %
+  const pool = ['N','N','N','R','R','R','SR','L'];
+  for (let row = 0; row < 5; row++) {
+    const y = 80 - row * 14;
+    for (let col = 0; col < 6; col++) {
+      const x = 4 + col * 15.5 + (row % 2 ? 7 : 0) + (Math.random() * 3 - 1.5);
+      const cx = x + size / 2 - 50, cy = y + size / 2 - 50;
+      if (Math.hypot(cx, cy) > 40) continue; // 원 밖이면 패스
+      const b = document.createElement('div');
+      b.className = 'ball';
+      const r = pool[Math.floor(Math.random() * pool.length)];
+      b.style.cssText = `left:${x}%;top:${y + Math.random() * 2}%;background:${capsuleBg(r)};
+        --dx:${(Math.random() * 14 - 7).toFixed(1)}px;--dy:${(-6 - Math.random() * 14).toFixed(1)}px;
+        --rot:${(Math.random() * 60 - 30).toFixed(0)}deg;animation-delay:${(Math.random() * .25).toFixed(2)}s;
+        transform:rotate(${Math.floor(Math.random() * 360)}deg)`;
+      globe.appendChild(b);
+    }
+  }
+}
+
+/* ---------- 뽑기 로직 ---------- */
+function draw() {
+  const pick = $('pickSel').value;
+  if (pick && Math.random() < PICKUP_RATE) return PLAYERS.find(p => keyOf(p) === pick);
+  const total = Object.values(RARITY).reduce((s, r) => s + r.weight, 0);
+  let roll = Math.random() * total, rarity = 'N';
+  for (const [k, r] of Object.entries(RARITY)) { if ((roll -= r.weight) < 0) { rarity = k; break; } }
+  const list = PLAYERS.filter(p => p.rarity === rarity);
+  const from = list.length ? list : PLAYERS;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
+function setHint(t) {
+  hint.textContent = t;
+  hint.classList.remove('pop'); void hint.offsetWidth; hint.classList.add('pop');
+}
+
+function pull() {
+  if (state === 'shaking' || state === 'reveal') return;
+  if (state === 'ready') { setHint('먼저 나온 캡슐부터 열어주세요!'); return; }
+  state = 'shaking';
+  current = draw();
+  knobTurn += 360;
+  knob.style.transform = `rotate(${knobTurn}deg)`;
+  machine.classList.remove('shake'); void machine.offsetWidth; machine.classList.add('shake');
+  setHint('덜덜덜...');
+  if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
+
+  setTimeout(() => {
+    machine.classList.remove('shake');
+    out.style.background = capsuleBg(current.rarity);
+    out.classList.add('show');
+    state = 'ready';
+    setHint(current.rarity === 'L' ? '...뭔가 반짝이는데?! 캡슐을 눌러봐요' : '캡슐을 눌러서 열어보세요!');
+  }, 1300);
+}
+
+function reveal() {
+  if (state !== 'ready') return;
+  state = 'reveal';
+  out.classList.remove('show');
+  const p = current, r = RARITY[p.rarity];
+
+  // 도감 저장
+  const k = keyOf(p);
+  const isNew = !save.dex[k];
+  save.dex[k] = (save.dex[k] || 0) + 1;
+  save.pulls += 1;
+  store.set(save);
+  updateStats();
+
+  // 집계 (어떤 선수가 많이 나왔는지 GoatCounter 이벤트로)
+  try { window.goatcounter && window.goatcounter.count({ path: 'pull/' + k, title: r.label, event: true }); } catch {}
+
+  // 카드 앞면 내용
+  const rc = p.rarity === 'L' ? '#FFB81C' : r.color;
+  card.className = 'card r-' + p.rarity;
+  card.style.setProperty('--rc', rc);
+  cardFront.innerHTML = `
+    <span class="rbadge">${r.label}</span>
+    ${isNew ? '<span class="newbadge">NEW!</span>' : ''}
+    <div class="uni">
+      <div class="no">${p.no ?? p.pos[0]}</div>
+      <div class="posmark">LANDERS</div>
+    </div>
+    <div class="pname">${p.name}</div>
+    <div class="ppos">${p.pos}${p.dev ? ' · 육성' : ''}${p.no != null ? ' · No.' + p.no : ''}</div>
+    <div class="fortune">🍀 ${FORTUNES[Math.floor(Math.random() * FORTUNES.length)]}</div>
+    <div class="owned">${isNew ? '처음 뽑았어요!' : '보유 ' + save.dex[k] + '장'}</div>`;
+
+  // 연출 시작
+  bigTop.style.background = capsuleBg(p.rarity);
+  overlay.className = 'overlay show' + (p.rarity === 'L' ? ' legend' : '');
+  bigCap.className = 'big-cap';
+  bigCap.style.display = '';
+  void bigCap.offsetWidth;
+  bigCap.classList.add('wobble');
+
+  setTimeout(() => {
+    bigCap.classList.add('open');
+    if (p.rarity === 'SR' || p.rarity === 'L') {
+      flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    }
+    overlay.classList.add('opened');
+    if (p.rarity === 'L') confetti(110);
+    else if (p.rarity === 'SR') confetti(45);
+  }, 900);
+  setTimeout(() => { bigCap.style.display = 'none'; overlay.classList.add('done'); }, 1900);
+}
+
+function closeOverlay() {
+  overlay.className = 'overlay';
+  state = 'idle';
+  setHint('손잡이나 통을 눌러보세요!');
+}
+
+function confetti(n) {
+  const colors = ['#CE0E2D', '#FFB81C', '#ffffff', '#ff8fa3', '#ffd86b'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.cssText = `left:${Math.random() * 100}vw;background:${colors[i % colors.length]};
+      --x:${(Math.random() * 160 - 80).toFixed(0)}px;animation-duration:${(2 + Math.random() * 1.8).toFixed(2)}s;
+      animation-delay:${(Math.random() * .4).toFixed(2)}s;border-radius:${Math.random() > .5 ? '50%' : '2px'}`;
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4500);
+  }
+}
+
+/* ---------- 도감 ---------- */
+function updateStats() {
+  const got = PLAYERS.filter(p => save.dex[keyOf(p)]).length;
+  $('pullCount').textContent = save.pulls;
+  $('dexCount').textContent = `${got}/${PLAYERS.length}`;
+  $('dexCount2').textContent = `${got}/${PLAYERS.length}`;
+}
+function renderDex() {
+  const order = { L: 0, SR: 1, R: 2, N: 3 };
+  $('dexGrid').innerHTML = [...PLAYERS]
+    .sort((a, b) => order[a.rarity] - order[b.rarity])
+    .map(p => {
+      const n = save.dex[keyOf(p)];
+      const rc = p.rarity === 'L' ? '#FFB81C' : RARITY[p.rarity].color;
+      return n
+        ? `<div class="dex-item" style="--rc:${rc}"><div class="dn">${p.no ?? p.pos[0]}</div>
+             <div class="nm">${p.name}</div><div class="cnt">${RARITY[p.rarity].label} · ${n}장</div></div>`
+        : `<div class="dex-item locked"><div class="dn">?</div><div class="nm">???</div>
+             <div class="cnt">${RARITY[p.rarity].label}</div></div>`;
+    }).join('');
+  updateStats();
+}
+function openDex() { renderDex(); $('dex').classList.add('show'); }
+
+/* ---------- 이벤트 ---------- */
+globe.addEventListener('click', pull);
+knob.addEventListener('click', pull);
+out.addEventListener('click', (e) => { e.stopPropagation(); reveal(); });
+$('again').addEventListener('click', () => { closeOverlay(); setTimeout(pull, 150); });
+$('toDex').addEventListener('click', () => { closeOverlay(); openDex(); });
+$('openDex').addEventListener('click', openDex);
+$('closeDex').addEventListener('click', () => $('dex').classList.remove('show'));
+$('dex').addEventListener('click', (e) => { if (e.target.id === 'dex') $('dex').classList.remove('show'); });
+$('resetDex').addEventListener('click', () => {
+  if (!confirm('도감을 처음부터 다시 모을까요?')) return;
+  save = { dex: {}, pulls: 0 }; store.set(save); renderDex();
+});
+
+// 최애 픽업 목록
+const sel = $('pickSel');
+PLAYERS.forEach(p => sel.insertAdjacentHTML('beforeend', `<option value="${keyOf(p)}">${keyOf(p)}</option>`));
+try { sel.value = localStorage.getItem('landers-gacha-pick') || ''; } catch {}
+sel.addEventListener('change', () => {
+  try { localStorage.setItem('landers-gacha-pick', sel.value); } catch {}
+  if (sel.value) setHint(`💘 ${sel.value} 확률 UP!`);
+});
+
+fillGlobe();
+updateStats();
+</script>
+</body>
+</html>
