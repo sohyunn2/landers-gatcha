@@ -2,11 +2,13 @@
 const keyOf = (p) => p.id || p.name;
 
 const RARITY = {
-  N: { label: '',       weight: 96, color: null     },
-  L: { label: '레전드', weight: 4,  color: 'legend' },
+  N:  { label: '',       weight: 95.5, color: null     },
+  SR: { label: '초레어', weight: 3.5, color: '#FFB81C' },
+  L:  { label: '레전드', weight: 1,  color: 'legend' },
 };
-const NORMAL_COLORS = ['#CE0E2D', '#FFB81C', '#EDEDED', '#ff8fa3']; // 일반 캡슐은 랜덤 색
-const PICKUP_RATE = 0.05; // 최애 픽업 확률
+const NORMAL_COLORS = ['#CE0E2D', '#EDEDED', '#ff8fa3', '#9ec9ff']; // 일반 캡슐은 랜덤 색 (금색은 초레어 전용)
+// 최애 픽업 확률 (등급별)
+const PICKUP_RATE = { N: 0.05, SR: 0.03, L: 0.01 };
 
 
 /* ---------- 저장 (도감) ---------- */
@@ -30,7 +32,7 @@ let knobTurn = 0;
 /* ---------- 캡슐 색 ---------- */
 function topFill(r) {
   if (r === 'L') return 'conic-gradient(from 30deg, #ff5f6d, #ffc371, #fff3b0, #ffb81c, #ce0e2d, #ff5f6d)';
-  const c = r === 'N' ? NORMAL_COLORS[Math.floor(Math.random() * NORMAL_COLORS.length)] : r;
+  const c = r === 'N' ? NORMAL_COLORS[Math.floor(Math.random() * NORMAL_COLORS.length)] : RARITY[r].color;
   return `linear-gradient(${c}, ${c})`;
 }
 function capsuleBg(r) {
@@ -42,7 +44,7 @@ function capsuleBg(r) {
 function fillGlobe() {
   globe.innerHTML = '';
   const size = 17; // %
-  const pool = ['N','N','N','N','N','N','N','L'];
+  const pool = ['N','N','N','N','N','N','N','N','SR','L'];
   for (let row = 0; row < 5; row++) {
     const y = 80 - row * 14;
     for (let col = 0; col < 6; col++) {
@@ -64,7 +66,8 @@ function fillGlobe() {
 /* ---------- 뽑기 로직 ---------- */
 function draw() {
   const pick = $('pickSel').value;
-  if (pick && Math.random() < PICKUP_RATE) return PLAYERS.find(p => keyOf(p) === pick);
+  const pp = pick && PLAYERS.find(p => keyOf(p) === pick);
+  if (pp && Math.random() < PICKUP_RATE[pp.rarity]) return pp;
   const total = Object.values(RARITY).reduce((s, r) => s + r.weight, 0);
   let roll = Math.random() * total, rarity = 'N';
   for (const [k, r] of Object.entries(RARITY)) { if ((roll -= r.weight) < 0) { rarity = k; break; } }
@@ -135,7 +138,8 @@ function pull() {
     out.style.background = capsuleBg(current.rarity);
     out.classList.add('show');
     state = 'ready';
-    setHint(current.rarity === 'L' ? '...뭔가 반짝이는데?! 캡슐을 눌러봐요' : '캡슐을 눌러서 열어보세요!');
+    setHint(current.rarity === 'L' ? '...뭔가 반짝이는데?! 캡슐을 눌러봐요'
+      : current.rarity === 'SR' ? '금색 캡슐?! 캡슐을 눌러봐요' : '캡슐을 눌러서 열어보세요!');
   }, 1300);
 }
 
@@ -155,11 +159,11 @@ function reveal() {
   try { window.goatcounter && window.goatcounter.count({ path: 'pull/' + k, title: r.label || '일반', event: true }); } catch {}
 
   // 카드 앞면 내용
-  const rc = p.rarity === 'L' ? '#FFB81C' : '#CE0E2D';
+  const rc = p.rarity === 'N' ? '#CE0E2D' : '#FFB81C';
   card.className = 'card r-' + p.rarity;
   card.style.setProperty('--rc', rc);
   cardFront.innerHTML = `
-    ${p.rarity === 'L' ? '<span class="rbadge">레전드</span>' : ''}
+    ${p.rarity !== 'N' ? `<span class="rbadge">${r.label}</span>` : ''}
     <div class="uni">
       <div class="no">${p.no ?? p.pos[0]}</div>
       <div class="posmark">LANDERS</div>
@@ -177,11 +181,12 @@ function reveal() {
 
   setTimeout(() => {
     bigCap.classList.add('open');
-    if (p.rarity === 'L') {
+    if (p.rarity !== 'N') {
       flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
     }
     overlay.classList.add('opened');
     if (p.rarity === 'L') confetti(110);
+    else if (p.rarity === 'SR') confetti(40);
   }, 900);
   setTimeout(() => { bigCap.style.display = 'none'; overlay.classList.add('done'); }, 1900);
 

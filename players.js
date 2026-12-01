@@ -2,7 +2,7 @@
    선수 목록 — 오프시즌 이동(FA·방출·외국인)은 여기만 고치면 됨
    no: 등번호 문자열 (00, 102처럼 그대로) / 미정이면 null → 포지션 글자가 크게 나옴
    dev: true = 육성선수
-   rarity: N 일반 / L 레전드
+   rarity: N 일반 / SR 초레어 / L 레전드
    ========================================================= */
 const PLAYERS = [
   // ── 등록선수 (나무위키 틀 2026-11-29 기준) ──
@@ -10,7 +10,7 @@ const PLAYERS = [
   { name: '이기순', pos: '투수', no: '4', rarity: 'N' },
   { name: '윤태현', pos: '투수', no: '12', rarity: 'N' },
   { name: '이건욱', pos: '투수', no: '16', rarity: 'N' },
-  { name: '조병현', pos: '투수', no: '19', rarity: 'N' },
+  { name: '조병현', pos: '투수', no: '19', rarity: 'SR' },
   { name: '장지훈', pos: '투수', no: '21', rarity: 'N' },
   { name: '서진용', pos: '투수', no: '22', rarity: 'N' },
   { name: '전영준', pos: '투수', no: '28', rarity: 'N' },
@@ -18,7 +18,7 @@ const PLAYERS = [
   { name: '최민준', pos: '투수', no: '30', rarity: 'N' },
   { name: '아빌라', pos: '투수', no: '33', rarity: 'N' },
   { name: '한두솔', pos: '투수', no: '34', rarity: 'N' },
-  { name: '노경은', pos: '투수', no: '38', rarity: 'N' },
+  { name: '노경은', pos: '투수', no: '38', rarity: 'SR' },
   { name: '김건우', pos: '투수', no: '39', rarity: 'N' },
   { name: '김민준', id: '김민준(투)', pos: '투수', no: '40', rarity: 'N' },
   { name: '문승원', pos: '투수', no: '42', rarity: 'N' },
@@ -31,15 +31,15 @@ const PLAYERS = [
   { name: '최용준', pos: '투수', no: '67', rarity: 'N' },
   { name: '변건우', pos: '투수', no: '68', rarity: 'N' },
   { name: '이준기', pos: '투수', no: '90', rarity: 'N' },
-  { name: '이로운', pos: '투수', no: '92', rarity: 'N' },
+  { name: '이로운', pos: '투수', no: '92', rarity: 'SR' },
   { name: '조요한', pos: '투수', no: '98', rarity: 'N' },
   { name: '신상연', pos: '투수', no: '00', rarity: 'N' },
   { name: '리차드슨', pos: '투수', no: null, rarity: 'N' },
   { name: '이와시타', pos: '투수', no: null, rarity: 'N' },
-  { name: '조형우', pos: '포수', no: '20', rarity: 'N' },
+  { name: '조형우', pos: '포수', no: '20', rarity: 'SR' },
   { name: '신범수', pos: '포수', no: '25', rarity: 'N' },
   { name: '이지영', pos: '포수', no: '56', rarity: 'N' },
-  { name: '박성한', pos: '내야수', no: '2', rarity: 'N' },
+  { name: '박성한', pos: '내야수', no: '2', rarity: 'SR' },
   { name: '정준재', pos: '내야수', no: '3', rarity: 'N' },
   { name: '김민준', id: '김민준(타)', pos: '내야수', no: '5', rarity: 'N' },
   { name: '현원회', pos: '내야수', no: '8', rarity: 'N' },
@@ -57,11 +57,11 @@ const PLAYERS = [
   { name: '에레디아', pos: '외야수', no: '27', rarity: 'N' },
   { name: '김성욱', pos: '외야수', no: '31', rarity: 'N' },
   { name: '김재환', pos: '외야수', no: '32', rarity: 'N' },
-  { name: '한유섬', pos: '외야수', no: '35', rarity: 'N' },
+  { name: '한유섬', pos: '외야수', no: '35', rarity: 'SR' },
   { name: '오태곤', pos: '외야수', no: '37', rarity: 'N' },
   { name: '김정민', pos: '외야수', no: '48', rarity: 'N' },
   { name: '장재율', pos: '외야수', no: '49', rarity: 'N' },
-  { name: '최지훈', pos: '외야수', no: '54', rarity: 'N' },
+  { name: '최지훈', pos: '외야수', no: '54', rarity: 'SR' },
   { name: '임근우', pos: '외야수', no: '63', rarity: 'N' },
   { name: '오시후', pos: '외야수', no: '66', rarity: 'N' },
   { name: '이도우', pos: '투수', no: '02', rarity: 'N', dev: true },
