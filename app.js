@@ -197,43 +197,53 @@ function reveal() {
   setTimeout(() => checkFirst(p), 2000);
 }
 
-/* ---------- 먼저 뽑은 TOP 3 (Firebase) ---------- */
+/* ---------- 먼저 뽑은 랭킹 1~50위 (Firebase) ---------- */
 const BAD_WORDS = ['시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '좆', 'ㅈㄴ', '존나', '개새', '새끼', '미친', '니애미', '느금', '섹스', 'fuck', 'shit', 'sex'];
 const isBad = (s) => { const t = s.replace(/\s/g, '').toLowerCase(); return BAD_WORDS.some(w => t.includes(w)); };
 const MEDALS = ['🥇', '🥈', '🥉'];
+const rankLabel = (n) => (n <= 3 ? MEDALS[n - 1] : `${n}위`);
 let firstKey = null;
 
-let topList = [null, null, null];
-
-function showTop(list) {
-  topList = list;
+function showRanking({ list, next }) {
   const box = $('backFirst');
   box.innerHTML = '';
-  const head = document.createElement('div'); head.className = 'first-label'; head.textContent = '먼저 뽑은 TOP 3';
-  box.append(head);
-  list.forEach((item, i) => {
+  const head = document.createElement('div');
+  head.className = 'first-label';
+  head.textContent = `먼저 뽑은 랭킹 (${list.length}/${window.FirstFinder.MAX_RANK})`;
+  const ul = document.createElement('div');
+  ul.className = 'rank-list';
+  ul.addEventListener('click', (e) => e.stopPropagation()); // 목록 누를 땐 카드 안 뒤집히게
+  if (!list.length) {
+    const empty = document.createElement('div'); empty.className = 'first-row empty';
+    empty.textContent = '아직 아무도 없어요';
+    ul.append(empty);
+  }
+  list.forEach((item) => {
     const row = document.createElement('div');
-    row.className = 'first-row' + (item ? '' : ' empty') + (item && item.mine ? ' mine' : '');
-    const name = document.createElement('span');
-    name.textContent = `${MEDALS[i]} ${item ? item.nick : '???'}`;
-    row.append(name);
-    if (item && item.mine) {
+    row.className = 'first-row' + (item.mine ? ' mine' : '') + (item.rank <= 3 ? ' top' : '');
+    const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = rankLabel(item.rank);
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = item.nick;
+    row.append(rk, nm);
+    if (item.mine) {
       const del = document.createElement('button');
       del.className = 'first-del'; del.textContent = '지우기';
-      del.addEventListener('click', (e) => { e.stopPropagation(); removeNick(i + 1); });
+      del.addEventListener('click', (e) => { e.stopPropagation(); removeNick(item.rank); });
       row.append(del);
     }
-    box.append(row);
+    ul.append(row);
   });
+  box.append(head, ul);
+  if (next && next <= list.length) {
+    const gap = document.createElement('div'); gap.className = 'rank-gap'; gap.textContent = `${next}위 자리가 비어 있어요`;
+    box.append(gap);
+  }
 }
 
 async function removeNick(rank) {
-  if (!confirm(`${MEDALS[rank - 1]} ${rank}등 닉네임을 지울까요?\n지우면 그 자리는 다른 사람이 가져갈 수 있어요.`)) return;
+  if (!confirm(`${rankLabel(rank)} 내 닉네임을 지울까요?\n지우면 그 자리는 다른 사람이 가져갈 수 있어요.`)) return;
   const ok = await window.FirstFinder.remove(firstKey, rank);
-  if (ok) {
-    showTop(await window.FirstFinder.list(firstKey));
-    setHint('닉네임을 지웠어요');
-  } else setHint('지우지 못했어요. 잠시 후 다시 해주세요');
+  if (ok) { showRanking(await window.FirstFinder.list(firstKey)); setHint('닉네임을 지웠어요'); }
+  else setHint('지우지 못했어요. 잠시 후 다시 해주세요');
 }
 
 async function checkFirst(p) {
@@ -241,20 +251,20 @@ async function checkFirst(p) {
   if (!ff || !ff.enabled) return;
   const key = keyOf(p);
   try {
-    const list = await ff.list(key);
+    const data = await ff.list(key);
     if (current !== p || state !== 'reveal') return;
     firstKey = key;
-    showTop(list);
-    const rank = list.findIndex(n => !n);
-    if (rank === -1 || list.some(n => n && n.mine)) return; // 3자리 다 찼거나 이미 남김
-    $('nickTitle').textContent = `${MEDALS[rank]} ${rank + 1}등 발견!`;
+    showRanking(data);
+    if (!data.next || data.list.some(n => n.mine)) return; // 꽉 찼거나 이미 남김
+    const n = data.next;
+    $('nickTitle').textContent = n <= 3 ? `${MEDALS[n - 1]} ${n}등 발견!` : `🏅 ${n}위 발견!`;
     $('nickPlayer').textContent = p.name;
-    $('nickRank').textContent = `${rank + 1}번째로`;
+    $('nickRank').textContent = `${n}번째로`;
     $('nickInput').value = '';
     $('nickErr').textContent = '';
     $('nickModal').classList.add('show');
     setTimeout(() => $('nickInput').focus(), 100);
-  } catch (e) { console.warn('[first-finder]', e); }
+  } catch (e) { console.warn('[ranking]', e); }
 }
 
 async function saveNick() {
@@ -265,9 +275,11 @@ async function saveNick() {
   const res = await window.FirstFinder.claim(firstKey, nick);
   $('nickSave').disabled = false;
   $('nickModal').classList.remove('show');
-  showTop(res.list);
-  if (res.ok) { setHint(`${MEDALS[res.rank - 1]} ${res.rank}등으로 이름이 남았어요!`); }
-  else setHint('아쉽게 TOP 3가 방금 다 찼어요 🥲');
+  if (res.list) showRanking(res);
+  if (res.ok) setHint(`${rankLabel(res.rank)} ${res.rank}위로 이름이 남았어요!`);
+  else if (res.reason === 'full') setHint('아쉽게 랭킹 50위가 방금 다 찼어요 🥲');
+  else if (res.reason === 'already') setHint('이 선수엔 이미 이름을 남겼어요');
+  else setHint('저장하지 못했어요. 잠시 후 다시 해주세요');
   card.classList.add('flipped');
 }
 

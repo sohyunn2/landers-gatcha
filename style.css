@@ -499,3 +499,19 @@ button.chip { border: 2px solid #f3d3d6; font: inherit; color: inherit; }
   background: linear-gradient(#fff, #fff) padding-box,
               conic-gradient(from 0deg, #ff5f6d, #ffc371, #fff3b0, #ffb81c, #ce0e2d, #ff5f6d) border-box; }
 .dex-empty { grid-column: 1 / -1; text-align: center; color: #b38a8e; font-size: 14px; padding: 30px 0; }
+
+/* ---------- 카드 뒷면 랭킹 1~50위 ---------- */
+.face.back { justify-content: flex-start; gap: 10px; padding: 18px 14px 14px; }
+.back-logo { font-size: 20px; }
+.back-first { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.first-label { font-size: 13px; margin: 0; }
+.rank-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+  padding: 2px 4px 2px 2px; -webkit-overflow-scrolling: touch; }
+.rank-list::-webkit-scrollbar { width: 4px; }
+.rank-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.5); border-radius: 4px; }
+.first-row { font-size: 14px; padding: 7px 9px; gap: 8px; justify-content: flex-start; flex-shrink: 0; }
+.first-row .rk { width: 30px; flex-shrink: 0; text-align: center; font-size: 13px; }
+.first-row.top .rk { font-size: 17px; }
+.first-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-row .first-del { margin-left: auto; }
+.rank-gap { font-size: 11px; opacity: .85; }

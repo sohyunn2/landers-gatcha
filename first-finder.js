@@ -1,14 +1,17 @@
-// 선수별 '먼저 뽑은 TOP 3' 닉네임
-// Firestore: firstFinders/{선수키}/slots/{1|2|3} = { nick, at, uid }
+// 선수별 '먼저 뽑은 랭킹 1~50위' 닉네임
+// Firestore: rankings/{선수키} = { r: { "1": {nick, uid, at}, "2": {...}, ... }, s: 마지막으로 바뀐 순위 }
+// 선수 1명당 문서 1개 → 카드 볼 때 읽기 1번
 // uid = Firebase 익명 로그인 ID → 남긴 사람만 지울 수 있음
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
-  getFirestore, doc, getDoc, setDoc, deleteDoc, serverTimestamp,
+  getFirestore, doc, getDoc, runTransaction, serverTimestamp, deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {
   getAuth, signInAnonymously, onAuthStateChanged,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+
+const MAX_RANK = 50;
 
 const ready = firebaseConfig.projectId && firebaseConfig.projectId !== '여기에';
 let db = null, auth = null;
@@ -17,10 +20,9 @@ if (ready) {
     const app = initializeApp(firebaseConfig);
     db = getFirestore(app);
     auth = getAuth(app);
-  } catch (e) { console.warn('[first-finder]', e); }
+  } catch (e) { console.warn('[ranking]', e); }
 }
 
-// 익명 로그인 (처음 한 번만, 이후 브라우저에 유지됨)
 let uidPromise = null;
 function myUid() {
   if (!auth) return Promise.resolve(null);
@@ -28,49 +30,61 @@ function myUid() {
     uidPromise = new Promise((resolve) => {
       const stop = onAuthStateChanged(auth, (user) => {
         if (user) { stop(); resolve(user.uid); }
-        else signInAnonymously(auth).catch((e) => { console.warn('[first-finder] auth', e); stop(); resolve(null); });
+        else signInAnonymously(auth).catch((e) => { console.warn('[ranking] auth', e); stop(); resolve(null); });
       });
     });
   }
   return uidPromise;
 }
 
-const SLOTS = ['1', '2', '3'];
-const slotRef = (key, s) => doc(db, 'firstFinders', key, 'slots', s);
+const refOf = (key) => doc(db, 'rankings', key);
+function toList(data, uid) {
+  const r = (data && data.r) || {};
+  return Object.keys(r)
+    .map(k => ({ rank: Number(k), nick: r[k].nick, mine: !!uid && r[k].uid === uid }))
+    .sort((a, b) => a.rank - b.rank);
+}
+const firstEmpty = (r) => { for (let i = 1; i <= MAX_RANK; i++) if (!r[i]) return i; return null; };
 
 window.FirstFinder = {
   enabled: !!db,
-  // [{ nick, mine } | null] × 3
+  MAX_RANK,
   async list(key) {
-    if (!db) return [null, null, null];
-    const [snaps, uid] = await Promise.all([
-      Promise.all(SLOTS.map(s => getDoc(slotRef(key, s)))),
-      myUid(),
-    ]);
-    return snaps.map(s => (s.exists() ? { nick: s.data().nick, mine: !!uid && s.data().uid === uid } : null));
+    if (!db) return { list: [], next: null };
+    const [snap, uid] = await Promise.all([getDoc(refOf(key)), myUid()]);
+    const data = snap.exists() ? snap.data() : null;
+    return { list: toList(data, uid), next: firstEmpty((data && data.r) || {}) };
   },
-  // 빈 자리 중 가장 앞 순위에 저장 → { ok, rank, list }
   async claim(key, nick) {
-    if (!db) return { ok: false, rank: null, list: [null, null, null] };
+    if (!db) return { ok: false, reason: 'off', list: [], next: null };
     const uid = await myUid();
-    if (!uid) return { ok: false, rank: null, list: await this.list(key) };
-    let list = await this.list(key);
-    for (let i = 0; i < SLOTS.length; i++) {
-      if (list[i]) continue;
-      try {
-        await setDoc(slotRef(key, SLOTS[i]), { nick, at: serverTimestamp(), uid });
-        list[i] = { nick, mine: true };
-        return { ok: true, rank: i + 1, list };
-      } catch (e) {
-        list = await this.list(key).catch(() => list); // 그 사이 누가 차지함 → 다음 자리
-      }
+    if (!uid) return { ok: false, reason: 'auth', ...(await this.list(key)) };
+    try {
+      const rank = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(refOf(key));
+        const r = (snap.exists() && snap.data().r) || {};
+        if (Object.values(r).some(e => e.uid === uid)) throw new Error('already');
+        const s = firstEmpty(r);
+        if (!s) throw new Error('full');
+        const entry = { nick, uid, at: serverTimestamp() };
+        if (snap.exists()) tx.update(refOf(key), { [`r.${s}`]: entry, s: String(s) });
+        else tx.set(refOf(key), { r: { [s]: entry }, s: String(s) });
+        return s;
+      });
+      return { ok: true, rank, ...(await this.list(key)) };
+    } catch (e) {
+      const reason = e.message === 'already' || e.message === 'full' ? e.message : 'error';
+      if (reason === 'error') console.warn('[ranking] claim', e);
+      return { ok: false, reason, ...(await this.list(key).catch(() => ({ list: [], next: null }))) };
     }
-    return { ok: false, rank: null, list };
   },
-  // 내가 남긴 닉네임 지우기
   async remove(key, rank) {
     if (!db) return false;
-    try { await deleteDoc(slotRef(key, SLOTS[rank - 1])); return true; }
-    catch (e) { console.warn('[first-finder] remove', e); return false; }
+    try {
+      await runTransaction(db, async (tx) => {
+        tx.update(refOf(key), { [`r.${rank}`]: deleteField(), s: String(rank) });
+      });
+      return true;
+    } catch (e) { console.warn('[ranking] remove', e); return false; }
   },
 };
