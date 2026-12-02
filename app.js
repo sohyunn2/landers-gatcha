@@ -227,21 +227,17 @@ function showRanking({ list, next }) {
     if (item.mine) {
       const del = document.createElement('button');
       del.className = 'first-del'; del.textContent = '지우기';
-      del.addEventListener('click', (e) => { e.stopPropagation(); removeNick(item.rank); });
+      del.addEventListener('click', (e) => { e.stopPropagation(); removeNick(item.rank, item.key); });
       row.append(del);
     }
     ul.append(row);
   });
   box.append(head, ul);
-  if (next && next <= list.length) {
-    const gap = document.createElement('div'); gap.className = 'rank-gap'; gap.textContent = `${next}위 자리가 비어 있어요`;
-    box.append(gap);
-  }
 }
 
-async function removeNick(rank) {
-  if (!confirm(`${rankLabel(rank)} 내 닉네임을 지울까요?\n지우면 그 자리는 다른 사람이 가져갈 수 있어요.`)) return;
-  const ok = await window.FirstFinder.remove(firstKey, rank);
+async function removeNick(rank, entryKey) {
+  if (!confirm(`${rankLabel(rank)} 내 닉네임을 지울까요?\n지우면 아래 순위가 한 칸씩 올라가요.`)) return;
+  const ok = await window.FirstFinder.remove(firstKey, entryKey);
   if (ok) { showRanking(await window.FirstFinder.list(firstKey)); setHint('닉네임을 지웠어요'); }
   else setHint('지우지 못했어요. 잠시 후 다시 해주세요');
 }

@@ -38,23 +38,28 @@ function myUid() {
 }
 
 const refOf = (key) => doc(db, 'rankings', key);
+
+// 문서 → 남긴 시간순 [{ rank, key, nick, mine }]  (지우면 아래 순위가 자동으로 당겨짐)
 function toList(data, uid) {
   const r = (data && data.r) || {};
-  return Object.keys(r)
-    .map(k => ({ rank: Number(k), nick: r[k].nick, mine: !!uid && r[k].uid === uid }))
-    .sort((a, b) => a.rank - b.rank);
+  return Object.entries(r)
+    .map(([key, e]) => ({ key, nick: e.nick, uid: e.uid, t: e.at && e.at.toMillis ? e.at.toMillis() : 0 }))
+    .sort((a, b) => a.t - b.t || a.key.localeCompare(b.key))
+    .map((e, i) => ({ rank: i + 1, key: e.key, nick: e.nick, mine: !!uid && e.uid === uid }));
 }
-const firstEmpty = (r) => { for (let i = 1; i <= MAX_RANK; i++) if (!r[i]) return i; return null; };
+const nextRank = (list) => (list.length < MAX_RANK ? list.length + 1 : null);
 
 window.FirstFinder = {
   enabled: !!db,
   MAX_RANK,
+  // { list, next }  next = 지금 남기면 받을 순위 (꽉 찼으면 null)
   async list(key) {
     if (!db) return { list: [], next: null };
     const [snap, uid] = await Promise.all([getDoc(refOf(key)), myUid()]);
-    const data = snap.exists() ? snap.data() : null;
-    return { list: toList(data, uid), next: firstEmpty((data && data.r) || {}) };
+    const list = toList(snap.exists() ? snap.data() : null, uid);
+    return { list, next: nextRank(list) };
   },
+  // 맨 뒤 순위로 저장 → { ok, rank, list, next, reason }
   async claim(key, nick) {
     if (!db) return { ok: false, reason: 'off', list: [], next: null };
     const uid = await myUid();
@@ -63,13 +68,13 @@ window.FirstFinder = {
       const rank = await runTransaction(db, async (tx) => {
         const snap = await tx.get(refOf(key));
         const r = (snap.exists() && snap.data().r) || {};
-        if (Object.values(r).some(e => e.uid === uid)) throw new Error('already');
-        const s = firstEmpty(r);
-        if (!s) throw new Error('full');
+        const entries = Object.values(r);
+        if (entries.some(e => e.uid === uid)) throw new Error('already');
+        if (entries.length >= MAX_RANK) throw new Error('full');
         const entry = { nick, uid, at: serverTimestamp() };
-        if (snap.exists()) tx.update(refOf(key), { [`r.${s}`]: entry, s: String(s) });
-        else tx.set(refOf(key), { r: { [s]: entry }, s: String(s) });
-        return s;
+        if (snap.exists()) tx.update(refOf(key), { [`r.${uid}`]: entry });
+        else tx.set(refOf(key), { r: { [uid]: entry }, s: '' });
+        return entries.length + 1;
       });
       return { ok: true, rank, ...(await this.list(key)) };
     } catch (e) {
@@ -78,11 +83,12 @@ window.FirstFinder = {
       return { ok: false, reason, ...(await this.list(key).catch(() => ({ list: [], next: null }))) };
     }
   },
-  async remove(key, rank) {
+  // 내 닉네임 지우기 (entryKey = 목록의 key)
+  async remove(key, entryKey) {
     if (!db) return false;
     try {
       await runTransaction(db, async (tx) => {
-        tx.update(refOf(key), { [`r.${rank}`]: deleteField(), s: String(rank) });
+        tx.update(refOf(key), { [`r.${entryKey}`]: deleteField(), s: entryKey });
       });
       return true;
     } catch (e) { console.warn('[ranking] remove', e); return false; }

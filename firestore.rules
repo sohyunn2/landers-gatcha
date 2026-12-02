@@ -3,11 +3,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // 선수별 먼저 뽑은 랭킹 1~50위 — 선수 1명당 문서 1개
-    // rankings/{선수키} = { r: { "순위": {nick, uid, at} }, s: "이번에 바뀐 순위" }
+    // rankings/{선수키} = { r: { 키: {nick, uid, at} }, s: "마지막으로 지운 키" }
+    // 순위 = 남긴 시간(at, 서버 시간) 순서 → 지우면 아래 순위가 자동으로 당겨짐
     match /rankings/{playerKey} {
-      function validSlot(s) {
-        return s is string && s.matches('^([1-9]|[1-4][0-9]|50)$');
-      }
       function validEntry(e) {
         return e.keys().hasOnly(['nick', 'uid', 'at'])
             && e.nick is string && e.nick.size() >= 1 && e.nick.size() <= 10
@@ -20,21 +18,25 @@ service cloud.firestore {
 
       allow read: if true;
 
+      // 첫 번째 사람: 문서 새로 만들기 (내 uid 자리 하나만)
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['r', 's'])
-        && validSlot(request.resource.data.s)
-        && request.resource.data.r.keys().hasOnly([request.resource.data.s])
-        && validEntry(request.resource.data.r[request.resource.data.s]);
+        && request.resource.data.r.keys().hasOnly([request.auth.uid])
+        && validEntry(request.resource.data.r[request.auth.uid]);
 
       allow update: if request.auth != null
         && request.resource.data.keys().hasOnly(['r', 's'])
-        && validSlot(request.resource.data.s)
-        && d().affectedKeys().hasOnly([request.resource.data.s])
         && (
-          (d().addedKeys().size() == 1
-            && validEntry(request.resource.data.r[request.resource.data.s]))
+          // 내 uid 자리 하나 추가 (최대 50명)
+          (d().affectedKeys().hasOnly([request.auth.uid])
+            && d().addedKeys().size() == 1
+            && request.resource.data.r.size() <= 50
+            && validEntry(request.resource.data.r[request.auth.uid]))
           ||
-          (d().removedKeys().size() == 1
+          // 내가 남긴 닉네임 하나 지우기 (s = 지울 키)
+          (request.resource.data.s is string
+            && d().affectedKeys().hasOnly([request.resource.data.s])
+            && d().removedKeys().size() == 1
             && resource.data.r[request.resource.data.s].uid == request.auth.uid)
         );
 
